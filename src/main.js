@@ -806,16 +806,21 @@ function drawBigMap() {
   };
   bm.addEventListener('pointerup', up);
   bm.addEventListener('pointercancel', up);
+  // A single click sets walking directions, which closes the map, so it waits out the
+  // double-click window first. The second click of a double-click (or double-tap) jumps there
+  // instead. Clicks are paired by time and place, since taps don't always fire dblclick.
+  let clickTimer = 0, lastClick = null;
   bm.addEventListener('click', (e) => {
+    clearTimeout(clickTimer);
     if (moved > 6) return;
+    const now = performance.now();
+    const second = lastClick && now - lastClick.t < 350 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 24;
+    lastClick = second ? null : { t: now, x: e.clientX, y: e.clientY };
     const [x, z] = mapToWorld(e);
     const rm = roomAtMap(info, mapLv, x, z);
-    if (rm) setDestination(rm);
-  });
-  bm.addEventListener('dblclick', (e) => {
-    const [x, z] = mapToWorld(e);
-    const rm = roomAtMap(info, mapLv, x, z);
-    if (rm) {
+    if (!second) {
+      if (rm) clickTimer = setTimeout(() => openName === 'map' && setDestination(rm), 350);
+    } else if (rm) {
       teleportToRoom(rm);
       closeOverlays();
     } else if (mapLv === 0 || !info.blockAt(x, z)) {
